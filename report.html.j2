@@ -1,0 +1,115 @@
+{%- macro table(t, style='') -%}
+<div class="sc"{% if style %} style="{{ style }}"{% endif %}><table>
+<tr>{% for h in t.head %}<th>{{ h }}</th>{% endfor %}</tr>
+{% for r in t.rows %}<tr{% if r.cls %} class="{{ r.cls }}"{% endif %}>{% for c in r.cells %}<td{% if c.cls %} class="{{ c.cls }}"{% endif %}>{% if c.html %}{{ c.v }}{% else %}{{ c.v }}{% endif %}</td>{% endfor %}</tr>
+{% endfor %}</table></div>
+{%- endmacro -%}
+{%- macro sem(items) -%}{% if items %}<ul class="sem">{% for i in items %}
+<li><span class="d {{ i.cls }}"></span>{{ i.texto|multiline }}</li>{% endfor %}
+</ul>{% endif %}{%- endmacro -%}
+{%- macro read(txt) -%}{% if txt %}<p class="read">Lectura: {{ txt|multiline }}</p>{% endif %}{%- endmacro -%}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reporte de gastos · {{ c.mes_cap }} {{ c.anio }}</title>
+<style>
+{{ css|safe }}</style>
+</head>
+<body>
+<header>
+<h1>Reporte mensual de gastos · {{ c.mes_cap }} {{ c.anio }}{% if c.show_tag %}<span class="tag">DATOS SIMULADOS</span>{% endif %}</h1>
+<p>Unidad de negocio: {{ c.empresa }} · Cifras en pesos{% if c.has_prev %} · Comparativo contra {{ c.prev_label }}{% endif %} · El capex aparece solo en devengado vs. pagado y en CxP</p>
+</header>
+<main>
+
+<section>
+<h2>1 · Resumen ejecutivo</h2>
+<div class="kpis">
+{% for k in c.kpis %}<div class="k"><small>{{ k.label }}</small><b>{{ k.value }}</b><em{% if k.cls %} class="{{ k.cls }}"{% endif %}>{{ k.sub }}</em></div>
+{% endfor %}</div>
+{% if not c.has_prev %}<p class="note">Mes base: sin comparativo contra un mes anterior.</p>{% endif %}
+{% if c.mensajes %}<h3>Mensajes clave</h3>
+<ul class="m">
+{% for m in c.mensajes %}<li>{{ m|multiline }}</li>
+{% endfor %}</ul>{% endif %}
+{% if c.sem[1] %}<h3>Semáforos</h3>
+{{ sem(c.sem[1]) }}{% endif %}
+</section>
+
+<section>
+<h2>2 · Gasto devengado vs. pagado</h2>
+{{ table(c.t2) }}
+<h3>Devengado vs. pagado por mes</h3>
+{{ table(c.t2m) }}
+<h3>Conciliación de control</h3>
+<div class="eq"><div>Devengado<b>{{ c.concil.dev }}</b></div><span>−</span><div>Pagado<b>{{ c.concil.pag }}</b></div><span>=</span><div>Variación<b>{{ c.concil.var }}</b></div><span>=</span><div>CxP {{ c.concil.ini }} → {{ c.concil.fin }}<b>{{ c.concil.delta }} {{ '✔' if c.concil.ok else '✖ revisar' }}</b></div></div>
+{{ sem(c.sem[2]) }}
+{{ read(c.lectura[2]) }}
+</section>
+
+<section>
+<h2>3 · Costo de ventas e inventarios</h2>
+{% if c.no_cost %}<p class="note">Esta unidad de negocio no registra costo de ventas ni inventarios.</p>
+{% else %}<div class="eq"><div>IIMP<b>{{ c.eq3.iimp }}</b></div><span>+</span><div>Compras netas<b>{{ c.eq3.compras }}</b></div><span>−</span><div>IFMP<b>{{ c.eq3.ifmp }}</b></div><span>=</span><div>Costo de venta<b>{{ c.eq3.costo }}</b></div></div>
+{{ table(c.t3, 'margin-top:12px') }}
+<p class="note">Fórmula fija: inventario promedio ÷ costo de ventas × 30, para que todos los meses sean comparables.</p>{% endif %}
+{{ sem(c.sem[3]) }}
+{{ read(c.lectura[3]) }}
+</section>
+
+<section>
+<h2>4 · Proveedores</h2>
+<h3>Pareto 80-20 del gasto devengado operativo ({{ c.prov_total }}, sin capex)</h3>
+{% if c.t4 %}{{ table(c.t4) }}{% else %}<p class="note">Aún no se capturan proveedores de este mes.</p>{% endif %}
+{{ sem(c.sem[4]) }}
+{{ read(c.lectura[4]) }}
+</section>
+
+<section>
+<h2>5 · Impacto en los estados financieros</h2>
+<h3>Estado de resultados</h3>
+{{ table(c.t5a) }}
+<h3>Flujo de efectivo</h3>
+{{ table(c.t5b) }}
+<h3>Puente de la utilidad neta al flujo operativo</h3>
+{{ table(c.t5c) }}
+{{ sem(c.sem[5]) }}
+{{ read(c.lectura[5]) }}
+</section>
+
+<section>
+<h2>6 · Cuentas por pagar</h2>
+{{ table(c.t6a) }}
+{% if c.t6b %}<h3>Proveedores con mayor saldo (operativos, sin capex)</h3>
+{{ table(c.t6b) }}{% endif %}
+<h3>{{ c.h6c }}</h3>
+{{ table(c.t6c) }}
+{{ sem(c.sem[6]) }}
+{{ read(c.lectura[6]) }}
+<p class="note">Fórmula fija: efectivo al cierre ÷ (egresos totales del mes ÷ 30).</p>
+<h3>{{ c.chart_title }}</h3>
+{{ c.svg }}
+</section>
+
+<section>
+<h2>7 · Análisis financiero de gastos</h2>
+{{ table(c.t7a) }}
+<h3>Fijos vs. variables, punto de equilibrio y apalancamiento operativo</h3>
+{{ table(c.t7b) }}
+{{ sem(c.sem[7]) }}
+{{ read(c.lectura[7]) }}
+<p class="note">Fórmulas: PE = costos fijos / % margen de contribución · apalancamiento operativo = margen de contribución / EBIT · apalancamiento financiero = deuda total / capital contable.</p>
+</section>
+
+<section>
+<h2>8 · Comportamiento del mes vs. presupuesto</h2>
+{% if c.t8 %}{{ table(c.t8) }}{% else %}<p class="note">Sin presupuesto cargado para este mes.</p>{% endif %}
+{{ sem(c.sem[8]) }}
+{{ read(c.lectura[8]) }}
+<p class="note">{{ c.note8 }}</p>
+</section>
+</main>
+</body>
+</html>
